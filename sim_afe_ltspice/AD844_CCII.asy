@@ -1,0 +1,41 @@
+Version 4
+SymbolType CELL
+LINE Normal -48 -48 48 -48
+LINE Normal 48 -48 48 48
+LINE Normal 48 48 -48 48
+LINE Normal -48 48 -48 -48
+LINE Normal -64 -16 -48 -16
+LINE Normal -64 16 -48 16
+LINE Normal 48 -16 64 -16
+LINE Normal 48 16 64 16
+LINE Normal 0 -64 0 -48
+LINE Normal 0 48 0 64
+TEXT -42 -16 Left 2 -IN
+TEXT -42 16 Left 2 +IN
+TEXT 42 -16 Right 2 TZ
+TEXT 42 16 Right 2 OUT
+TEXT 6 -36 Left 2 V+
+TEXT 6 36 Left 2 V-
+WINDOW 0 0 -58 Center 2
+WINDOW 3 0 74 Center 2
+SYMATTR Prefix X
+SYMATTR Value AD844_CCII
+SYMATTR Description AD844 Current-Feedback OpAmp / CCII+ (Separate TZ & OUT)
+PIN -64 16 NONE 8
+PINATTR PinName IN+
+PINATTR SpiceOrder 1
+PIN -64 -16 NONE 8
+PINATTR PinName IN-
+PINATTR SpiceOrder 2
+PIN 0 -64 NONE 8
+PINATTR PinName V+
+PINATTR SpiceOrder 3
+PIN 0 64 NONE 8
+PINATTR PinName V-
+PINATTR SpiceOrder 4
+PIN 64 16 NONE 8
+PINATTR PinName OUT
+PINATTR SpiceOrder 5
+PIN 64 -16 NONE 8
+PINATTR PinName TZ
+PINATTR SpiceOrder 6

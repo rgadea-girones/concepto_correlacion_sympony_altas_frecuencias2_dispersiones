@@ -1,0 +1,59 @@
+* ==============================================================================
+* AD844 Monolithic Current-Feedback Op-Amp / CCII+ Macromodel (Datasheet-Accurate)
+* Based on Analog Devices AD844 Rev. G datasheet (typical @ +/-5 V to +/-15 V):
+*   - Pin 3 (+IN):  Rin+ = 10 MOhm, Cin+ = 2 pF
+*   - Pin 2 (-IN):  Unity voltage follower from +IN, Rin- = 50 Ohm
+*   - Pin 5 (TZ):   Mirrored inverting current output (sinks I_in- from TZ),
+*                   RT = 3 MOhm, CT = 4.5 pF, fp ~ 60 MHz, Ilim = +/-50 mA
+*   - Pin 6 (OUT):  Internal unity-gain buffer of V(TZ), Rout = 15 Ohm, fp ~ 60 MHz
+*   - Output/TZ swing: (V- + 1.5 V) to (V+ - 1.5 V)  [+/-3.5 V on +/-5 V rails]
+*   - Quiescent supply current: Iq = 6.5 mA
+*
+* Pin order matches ADI official AD844 SPICE macro:
+*   .subckt AD844_CCII  in_p  in_n  v_p  v_n  out  tz
+* (Drop-in replaceable with official ADI ad844a.cir if desired.)
+* ==============================================================================
+.subckt AD844_CCII in_p in_n v_p v_n out tz
+* Quiescent supply current
+I_q v_p v_n 6.5m
+
+* Non-inverting input (+IN, pin 3) impedance
+R_inp in_p 0 10Meg
+C_inp in_p 0 2p
+
+* Unity-gain input buffer (+IN -> -IN, pin 2) with 50 Ohm inverting input resistance
+E_inbuf n_buf 0 in_p 0 1.0
+R_x     n_buf n_xs 50
+* Current sensor: I(V_ix) > 0 when positive current flows INTO pin 2 (-IN)
+V_ix    in_n n_xs 0
+
+* High-frequency current-mirror pole (~60 MHz)
+F_mir   0 n_pole V_ix 1.0
+R_pole  n_pole 0 1.0
+C_pole  n_pole 0 2.65n
+
+* Transimpedance node TZ (pin 5):
+* Sinks I(V_ix) from TZ (so +I into pin 2 -> negative voltage on TZ -> inverting TIA)
+* Smooth C-infinity current limiting (+/-50 mA) via tanh for clean SPICE convergence
+B_tz    tz 0 I=0.05*tanh(V(n_pole)/0.05)
+R_tz    tz 0 3Meg
+C_tz    tz 0 4.5p
+
+* TZ rail headroom clamps (~1.5 V headroom from V+ and V-)
+V_hptz  v_p n_clhp 1.5
+V_hntz  n_clhn v_n 1.5
+D_tzp   tz n_clhp D_CLAMP_844
+D_tzn   n_clhn tz D_CLAMP_844
+
+* Internal output voltage buffer (TZ pin 5 -> OUT pin 6)
+E_obuf  n_ob1 0 tz 0 1.0
+R_obp   n_ob1 n_ob2 1k
+C_obp   n_ob2 0 2.65p
+* Output buffer stage with 15 Ohm output resistance & rail clamps
+E_out   n_out_int 0 n_ob2 0 1.0
+D_outp  n_out_int n_clhp D_CLAMP_844
+D_outn  n_clhn n_out_int D_CLAMP_844
+R_out   n_out_int out 15
+
+.model D_CLAMP_844 D(Is=1e-12 N=1 Rs=5)
+.ends AD844_CCII

@@ -1,0 +1,45 @@
+* ==============================================================================
+* AD845 Precision 16 MHz CBFET Op-Amp Macromodel (Datasheet-Accurate @ +/-5 V)
+* Analog Devices AD845 (NRND - Not Recommended for New Designs):
+*   - Supply range: +/-4.75 V to +/-18 V (tight headroom at +/-5 V!)
+*   - Quiescent current: Iq = 10 mA typ (12 mA max)
+*   - GBW = 16 MHz typ, Slew Rate = 100 V/us, Phase Margin ~ 65 deg
+*   - Open-loop DC gain = 108 dB (250 V/mV), Cin = 4 pF
+*   - Open-loop output resistance = 25 Ohm
+*   - Output swing headroom ~ 2.3 V from each rail (+/-2.7 V on +/-5 V)
+* Pin order: in_p  in_n  v_p  v_n  out  (matches ADA4610 / ADA4625-1)
+* ==============================================================================
+.subckt AD845_AFE in_p in_n v_p v_n out
+* Quiescent supply current (10 mA typical)
+I_q     v_p v_n 10m
+
+* JFET input stage impedance
+R_inp   in_p 0 100G
+R_inn   in_n 0 100G
+C_inp   in_p 0 4p
+C_inn   in_n 0 4p
+
+* Gain + Slew-Rate limited dominant pole stage:
+* C_dom = 10 pF, I_max = SR * C_dom = 100e6 * 10e-12 = 1.0 mA
+* Small-signal gm = 2*pi*GBW*C_dom = 2*pi*16e6*10e-12 = 1.005 mS
+* V_scale = I_max / gm = 0.995 V -> B = I_max * tanh((V(in_p)-V(in_n))/V_scale)
+* R_dom = A_OL / gm = 250000 / 1.005m = 248.7 Meg -> f_p1 = 64 Hz, GBW = 16 MHz
+B_gm    0 n_dom I=1.0m*tanh((V(in_p)-V(in_n))/0.995)
+R_dom   n_dom 0 248.7Meg
+C_dom   n_dom 0 10p
+
+* Second non-dominant pole (~35 MHz -> ~65 deg phase margin at G=1)
+E_p2    n_p2a 0 n_dom 0 1.0
+R_p2    n_p2a n_p2b 1k
+C_p2    n_p2b 0 4.55p
+
+* Output stage with 25 Ohm open-loop Rout and +/-5V rail headroom clamps (~2.3 V)
+E_out   n_out_int 0 n_p2b 0 1.0
+V_hp    v_p n_clp 2.3
+V_hn    n_cln v_n 2.3
+D_clp   n_out_int n_clp D_CLAMP_845
+D_cln   n_cln n_out_int D_CLAMP_845
+R_out   n_out_int out 25
+
+.model D_CLAMP_845 D(Is=1e-12 N=1 Rs=5)
+.ends AD845_AFE

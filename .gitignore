@@ -29,6 +29,14 @@
 !imagenes/**
 !imagenes/**/
 
+# Mantiene resultados resumidos (PNG/CSV/HTML) de validacion LTspice AFE_ver06
+!sim_afe_ltspice/results/
+!sim_afe_ltspice/results/*.png
+!sim_afe_ltspice/results/*.csv
+!sim_afe_ltspice/results/*.html
+sim_afe_ltspice/*.raw
+sim_afe_ltspice/results/ltspice_runs/
+
 # ------------------------------------------------------------------------------
 # 3. Artefactos de compilación EDA (QuestaSim / ModelSim / Symphony)
 # ------------------------------------------------------------------------------

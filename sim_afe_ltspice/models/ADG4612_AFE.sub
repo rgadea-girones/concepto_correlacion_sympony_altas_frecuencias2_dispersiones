@@ -1,0 +1,26 @@
+* ==============================================================================
+* ADG4612 Single-Channel Analog Switch Model (Datasheet-Accurate for AFE CIAICO)
+* Analog Devices ADG4612BRUZ (Quad SPST, Negative Signal Capability to -5.5 V)
+* Operating point: Single supply VDD = +3.3 V, VSS = GND (0 V)
+*   - Passes bipolar signals down to -5.5 V without clipping when ON
+*   - Blocks bipolar signals down to -5.5 V when OFF
+*   - Ron  ~ 7.5 Ohm typical at VDD = +3.3 V (5.2 Ohm at +/-5 V)
+*   - Cs(off) = 13 pF, Cd(off) = 13 pF, Cd/Cs(on) = 50 pF typ @ 1 MHz
+* Pins: D (Drain), S (Source), IN (Logic Ctrl 0V=OFF / 3.3V=ON), GND
+* ==============================================================================
+.subckt ADG4612_CH D S IN GND params: RON_VAL=7.5 ROFF_VAL=1G
+* Main analog switch channel (smooth transition around Vt=1.4 V)
+S_main D S IN GND SW_ADG4612_MAIN
+* Off-state parasitic capacitances to GND (13 pF each side)
+C_doff D GND 13p
+C_soff S GND 13p
+* Small feedthrough capacitance across open switch (~0.5 pF)
+C_ds   D S   0.5p
+* Additional on-state channel capacitance (~24 pF -> 13+13+24 = 50 pF total ON)
+S_cap  D n_cap IN GND SW_ADG4612_CAP
+C_onx  n_cap GND 24p
+R_dc   n_cap GND 100Meg
+
+.model SW_ADG4612_MAIN SW(Ron={RON_VAL} Roff={ROFF_VAL} Vt=1.4 Vh=-0.2)
+.model SW_ADG4612_CAP  SW(Ron=10 Roff=1G Vt=1.4 Vh=-0.2)
+.ends ADG4612_CH

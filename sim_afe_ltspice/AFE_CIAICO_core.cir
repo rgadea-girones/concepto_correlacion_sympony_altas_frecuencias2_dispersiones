@@ -1,0 +1,120 @@
+* ==============================================================================
+* AFE CIAICO ver06 - Core Parameterized SPICE Netlist (LTspice 26.2)
+* Faithfully models docs/diagramas/AFE_ver06.kicad_sch (+/-9.09 V, R1=R2=90.9k):
+*   - U7: AD845   (stock, datasheet macromodel; 100% pin-a-pin con ADA4610-1)
+*   - U6: AD8421  (official ADI built-in LTspice model), G=1 INA on Sense+/-
+*   - U5: AD844   (CCII+ datasheet macromodel, TZ pin 5 separated from OUT pin 6)
+*   - U2: ADG4612 (4-ch autoshunt, VDD=+3.3V unipolar, negative signal to -5.5V)
+*         Shunt bank: R3=100, R4=500, R5=1k, R6=2k Ohm
+*   - 4 coaxial RC cells: 49.9 Ohm + 150 pF (fc = 21.2 MHz)
+*   - DC blocking: C24=C25=10 uF, discharge R7=R10=100 kOhm
+*   - Bias returns: R8=R9=100 MOhm on AD8421 inputs
+*   - Red Pitaya Gen 2 LV interface: 50 Ohm DAC outputs, 1 MOhm || 10 pF ADCs
+* ==============================================================================
+.lib models/AD845_AFE.sub
+.lib AD8421.sub
+.lib models/AD844_AFE.sub
+.lib models/ADG4612_AFE.sub
+
+* --- Default Simulation Parameters (overridable via .param include) ---
+.param F_EXC     = 50k
+.param V_AMP     = 0.5
+* Load selector: USE_COLE=1 -> Fricke/Cole tissue; USE_COLE=0 -> Pure R_DUT_PURE
+.param USE_COLE  = 1
+.param R_EXT     = 10k
+.param R_INT     = 1.5k
+.param C_MEM     = 330p
+.param R_PURE    = 2k
+* Electrode contact impedances (4-wire Kelvin test)
+.param R_FP      = 500
+.param R_FN      = 500
+.param R_SP      = 1k
+.param R_SN      = 1k
+* Autoshunt logic controls (0 = OFF, 3.3 = ON)
+.param SW_100    = 0
+.param SW_500    = 0
+.param SW_1K     = 3.3
+.param SW_2K     = 0
+.param RON_SW    = 7.5
+* Optional U8 calibration switch OFF parasitic capacitance on Sense+/Sense- (13 pF)
+.param C_U8_OFF  = 13p
+
+* --- Analog Power Supplies (+/-9.09 V from LT3045/LT3094 with R1=R2=90.9k) ---
+VP  VP 0 9.09
+VN  VN 0 -9.09
+
+* --- Differential Counter-Phase Stimulus (Red Pitaya DAC1 & DAC2, 50 Ohm) ---
+V_DAC1  dac1_src 0 SIN(0 {V_AMP} {F_EXC} 0 0 0)   AC {V_AMP} 0
+R_DAC1  dac1_src DAC1 50
+V_DAC2  dac2_src 0 SIN(0 {V_AMP} {F_EXC} 0 0 180) AC {V_AMP} 180
+R_DAC2  dac2_src DAC2 50
+
+* --- Stage 1+: DAC1 Reconstruction Filter + ADA4610 Buffer + DC Blocking ---
+R15     DAC1     u7_inp  49.9
+C30     u7_inp   0       150p
+XU7     u7_inp   u7_out  VP VN u7_out AD845_AFE
+C25     u7_out   Force_P 10u
+R10     Force_P  0       100k
+
+* --- Stage 1-: DAC2 Reconstruction Filter + DC Blocking into AD844 +IN ---
+R12     DAC2     dac2_f  49.9
+C27     dac2_f   0       150p
+C24     dac2_f   u5_inp  10u
+R7      u5_inp   0       100k
+
+* --- 4-Wire Kelvin Electrodes + DUT (Bioimpedance Load) ---
+R_efp   Force_P  DUT_A   {R_FP}
+R_efn   DUT_B    Force_N {R_FN}
+R_esp   DUT_A    Sense_P {R_SP}
+R_esn   DUT_B    Sense_N {R_SN}
+
+* Switchable DUT topology:
+* When USE_COLE=1: R_ext || (R_int + C_mem); when USE_COLE=0: R_pure
+R_dut_ext DUT_A DUT_B   {if(USE_COLE > 0.5, R_EXT, R_PURE)}
+R_dut_int DUT_A dut_mid {if(USE_COLE > 0.5, R_INT, 1G)}
+C_dut_mem dut_mid DUT_B {if(USE_COLE > 0.5, C_MEM, 1f)}
+
+* Optional OFF-state parasitic capacitance of U8 (ADG4612) on Sense lines
+C_u8_sp Sense_P 0 {C_U8_OFF}
+C_u8_sn Sense_N 0 {C_U8_OFF}
+
+* --- Stage 2: Differential Voltage Sensing (AD8421, G=1, REF=GND) ---
+R9      Sense_P  0       100Meg
+R8      Sense_N  0       100Meg
+* AD8421.sub pin order from AD8421.asy:
+*   1=-IN, 2=RG-, 3=RG+, 4=+IN, 5=-VS, 6=REF, 7=OUT, 8=+VS
+XU6     Sense_N  rg_n rg_p Sense_P VN 0 u6_out VP AD8421
+R_rgn   rg_n     0       100G
+R_rgp   rg_p     0       100G
+R14     u6_out   ADC1    49.9
+C29     ADC1     0       150p
+* Red Pitaya Gen 2 ADC1 LV input load (1 MOhm || 10 pF)
+R_adc1  ADC1     0       1Meg
+C_adc1  ADC1     0       10p
+
+* --- Stage 3: TIA Current Sensing (AD844 Topology B: Separate TZ & OUT) ---
+* Pin order: in_p(+IN) in_n(-IN) v_p v_n out(pin6) tz(pin5)
+XU5     u5_inp   Force_N VP VN u5_out TZ AD844_CCII
+
+* Autoshunt bank (U2 = ADG4612BRUZ @ +3.3 V + R3..R6) on pin 5 (TZ) ONLY
+V_SW1   ctrl_100 0 {SW_100}
+V_SW2   ctrl_500 0 {SW_500}
+V_SW3   ctrl_1k  0 {SW_1K}
+V_SW4   ctrl_2k  0 {SW_2K}
+
+XSW1    TZ sh_100 ctrl_100 0 ADG4612_CH RON_VAL={RON_SW}
+XSW2    TZ sh_500 ctrl_500 0 ADG4612_CH RON_VAL={RON_SW}
+XSW3    TZ sh_1k  ctrl_1k  0 ADG4612_CH RON_VAL={RON_SW}
+XSW4    TZ sh_2k  ctrl_2k  0 ADG4612_CH RON_VAL={RON_SW}
+
+R3      sh_100   0 100
+R4      sh_500   0 500
+R5      sh_1k    0 1k
+R6      sh_2k    0 2k
+
+* Buffered output from pin 6 (OUT) -> antialiasing RC -> ADC2
+R13     u5_out   ADC2    49.9
+C28     ADC2     0       150p
+* Red Pitaya Gen 2 ADC2 LV input load (1 MOhm || 10 pF)
+R_adc2  ADC2     0       1Meg
+C_adc2  ADC2     0       10p
